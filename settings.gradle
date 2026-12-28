@@ -5,3 +5,39 @@ dependencyResolutionManagement {
 }
 rootProject.name = "CozyGrams"
 include ':app'
+
+// Patch vulnerable transitive dependencies pulled in by AGP's buildscript and
+// lint tool classpaths (build-time tooling only; never shipped in the APK/AAB).
+gradle.beforeProject { project ->
+    def patchBuildToolDeps = { cfg ->
+        cfg.resolutionStrategy.eachDependency { details ->
+            switch ("${details.requested.group}:${details.requested.name}") {
+                case 'org.bouncycastle:bcprov-jdk18on':
+                case 'org.bouncycastle:bcpkix-jdk18on':
+                case 'org.bouncycastle:bcutil-jdk18on':
+                    details.useVersion('1.87')
+                    break
+                case 'com.google.guava:guava':
+                    details.useVersion(details.requested.version?.endsWith('-android') ? '33.8.0-android' : '33.8.0-jre')
+                    break
+                case 'org.bitbucket.b_c:jose4j':
+                    details.useVersion('0.9.7')
+                    break
+                case 'org.jdom:jdom2':
+                    details.useVersion('2.0.6.1')
+                    break
+                case 'org.apache.commons:commons-lang3':
+                    details.useVersion('3.22.0')
+                    break
+                case 'org.apache.httpcomponents:httpclient':
+                    details.useVersion('4.5.14')
+                    break
+                case 'org.jetbrains.kotlin:kotlin-gradle-plugin':
+                    details.useVersion('2.4.21')
+                    break
+            }
+        }
+    }
+    project.buildscript.configurations.configureEach(patchBuildToolDeps)
+    project.configurations.configureEach(patchBuildToolDeps)
+}
